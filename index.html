@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FlowCal" />
+  <meta name="description" content="FlowCal — Lightweight, calm, offline-first PWA calendar for students." />
+  <title>FlowCal</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d1117'/%3E%3Crect x='10' y='14' width='44' height='40' rx='10' fill='%23161b22' stroke='%236366f1' stroke-width='3'/%3E%3Crect x='10' y='14' width='44' height='12' rx='6' fill='%236366f1'/%3E%3Crect x='16' y='32' width='10' height='8' rx='3' fill='%2338bdf8'/%3E%3Crect x='30' y='32' width='18' height='8' rx='3' fill='%2310b981'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Compact Phone Widget Mode View (?widget=1) -->
+  <div id="widget-standalone" class="widget-standalone hidden" aria-label="FlowCal Compact Widget">
+    <div class="ws-card">
+      <div class="ws-header">
+        <div>
+          <div class="ws-day-name" id="ws-day-name">Today</div>
+          <div class="ws-date" id="ws-date">Dec 22</div>
+        </div>
+        <div class="ws-actions">
+          <a href="./index.html?action=add" class="ws-btn" title="Add event" aria-label="Add event">+</a>
+          <a href="./index.html" class="ws-btn ws-btn-open" title="Open FlowCal" aria-label="Open FlowCal">↗</a>
+        </div>
+      </div>
+      <div id="ws-now-next" class="ws-now-next"></div>
+      <div id="ws-events" class="ws-events"></div>
+      <div class="ws-footer" id="ws-footer"></div>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-menu" class="icon-btn" aria-label="Open settings" title="Settings">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="14" y2="17" />
+          </svg>
+        </button>
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">FlowCal</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-guide" class="icon-btn" aria-label="How it works" title="How it works">?</button>
+        <button id="btn-add-top" class="btn-primary-sm" aria-label="Add event">
+          <span>+</span>
+          <span class="hide-xs" data-i18n="add">Add</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Gentle First-Visit Tip (dismissible) -->
+    <div id="welcome-tip" class="welcome-tip hidden">
+      <span id="welcome-tip-text" data-i18n="welcomeTip">New here? See how FlowCal works in 15 seconds.</span>
+      <div class="welcome-tip-actions">
+        <button type="button" id="btn-open-guide-tip" class="btn-soft-sm" data-i18n="showGuide">Quick Guide</button>
+        <button type="button" id="btn-dismiss-tip" class="icon-btn icon-btn-xs" aria-label="Dismiss">✕</button>
+      </div>
+    </div>
+
+    <!-- Sample Week Banner (only shown when sample events exist) -->
+    <div id="sample-banner" class="sample-banner hidden">
+      <span data-i18n="sampleActiveBanner">Previewing sample student week</span>
+      <button type="button" id="btn-remove-sample-top" class="btn-danger-sm" data-i18n="removeSample">Remove Sample</button>
+    </div>
+
+    <!-- Mode Filter Pills + Subtle Mode Banner -->
+    <section class="mode-section" aria-label="Mode filter">
+      <div class="mode-pills" id="mode-pills" role="tablist">
+        <button class="mode-pill active" data-mode="all" role="tab" aria-selected="true">
+          <span class="dot dot-all"></span>
+          <span data-i18n="modeAll">All</span>
+        </button>
+        <button class="mode-pill" data-mode="school" role="tab" aria-selected="false">
+          <span class="dot dot-school"></span>
+          <span data-i18n="modeSchool">School</span>
+        </button>
+        <button class="mode-pill" data-mode="work" role="tab" aria-selected="false">
+          <span class="dot dot-work"></span>
+          <span data-i18n="modeWork">Work</span>
+        </button>
+        <button class="mode-pill" data-mode="free" role="tab" aria-selected="false">
+          <span class="dot dot-free"></span>
+          <span data-i18n="modeFree">Free</span>
+        </button>
+      </div>
+      <div id="mode-banner" class="mode-banner" data-mode="all">
+        <span id="mode-banner-text"></span>
+        <span id="mode-banner-meta" class="mode-banner-meta"></span>
+      </div>
+    </section>
+
+    <!-- Now / Next Mini-Widget (hidden when empty) -->
+    <section id="now-next-widget" class="now-next-widget hidden" aria-live="polite">
+      <div class="nn-main" id="nn-main" role="button" tabindex="0">
+        <span class="nn-badge" id="nn-badge">NOW</span>
+        <div class="nn-info">
+          <div class="nn-title-row">
+            <span class="nn-title" id="nn-title"></span>
+            <span class="nn-time" id="nn-time"></span>
+          </div>
+          <div class="nn-sub" id="nn-sub"></div>
+          <div class="nn-progress-track hidden" id="nn-progress-track">
+            <div class="nn-progress-fill" id="nn-progress-fill"></div>
+          </div>
+        </div>
+        <button id="nn-timer-btn" class="nn-timer-btn" title="Start focus timer" aria-label="Start focus timer">⏱</button>
+      </div>
+      <div id="nn-deadline-pill" class="nn-deadline-pill hidden" role="button" tabindex="0"></div>
+    </section>
+
+    <!-- Calendar Navigation & View Switcher -->
+    <section class="nav-bar" id="nav-bar">
+      <div class="nav-period">
+        <button id="btn-prev" class="icon-btn icon-btn-sm" aria-label="Previous period">‹</button>
+        <button id="period-label" class="period-label" title="Jump to date"></button>
+        <button id="btn-next" class="icon-btn icon-btn-sm" aria-label="Next period">›</button>
+        <button id="btn-today" class="btn-ghost-sm" data-i18n="today">Today</button>
+      </div>
+      <div class="view-switcher" role="tablist" aria-label="Calendar view">
+        <button class="view-btn" data-view="today" role="tab" data-i18n="viewToday">Day</button>
+        <button class="view-btn" data-view="week" role="tab" data-i18n="viewWeek">Week</button>
+        <button class="view-btn active" data-view="month" role="tab" data-i18n="viewMonth">Month</button>
+      </div>
+    </section>
+
+    <!-- Holiday, Nameday & Free-Slot Pill Row -->
+    <section id="meta-pill-row" class="meta-pill-row" aria-label="Day highlights"></section>
+
+    <!-- Main Calendar Views -->
+    <main class="main-content" id="main-content">
+      <!-- Month View -->
+      <section id="view-month" class="cal-view">
+        <div class="month-weekdays" id="month-weekdays"></div>
+        <div class="month-grid" id="month-grid"></div>
+        <div class="selected-day-panel" id="selected-day-panel">
+          <div class="sdp-header">
+            <div>
+              <h2 class="sdp-title" id="sdp-title"></h2>
+              <p class="sdp-subtitle" id="sdp-subtitle"></p>
+            </div>
+            <button id="btn-add-selected-day" class="btn-soft-sm">+ <span data-i18n="add">Add</span></button>
+          </div>
+          <div id="sdp-events" class="agenda-list"></div>
+        </div>
+      </section>
+
+      <!-- Week View -->
+      <section id="view-week" class="cal-view hidden">
+        <div id="week-grid" class="week-grid"></div>
+      </section>
+
+      <!-- Today / Calm Focus View -->
+      <section id="view-today" class="cal-view hidden">
+        <div id="focus-container" class="focus-container"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Floating Quick Add Button (mobile ergonomic) -->
+  <button id="fab-add" class="fab-add" aria-label="Quick add event" title="Add event">+</button>
+
+  <!-- Settings & Data Slide-Over Drawer -->
+  <div id="drawer-backdrop" class="backdrop hidden"></div>
+  <aside id="settings-drawer" class="drawer hidden" aria-label="Settings">
+    <div class="drawer-header">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name" data-i18n="settings">Settings</span>
+      </div>
+      <button id="btn-close-drawer" class="icon-btn" aria-label="Close settings">✕</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Phone Widget Highlight Card -->
+      <div class="drawer-card drawer-card-accent">
+        <div class="drawer-card-row">
+          <div>
+            <div class="drawer-card-title" data-i18n="phoneWidgetTitle">Phone Home-Screen Widget</div>
+            <div class="drawer-card-desc" data-i18n="phoneWidgetDesc">iOS Scriptable, Android Web Widget &amp; Calendar sync</div>
+          </div>
+          <button id="btn-drawer-widget" class="btn-primary-sm" data-i18n="setup">Setup</button>
+        </div>
+      </div>
+
+      <!-- Study Timer & Quick Guide shortcuts -->
+      <div class="drawer-btn-grid">
+        <button id="btn-drawer-timer" class="btn-soft">⏱ <span data-i18n="focusTimer">Study Timer</span></button>
+        <button id="btn-drawer-guide" class="btn-soft">? <span data-i18n="showGuide">Quick Guide</span></button>
+      </div>
+
+      <!-- Appearance -->
+      <div class="drawer-group">
+        <h3 class="drawer-group-title" data-i18n="appearance">Appearance</h3>
+        <div class="setting-row">
+          <label data-i18n="theme">Theme</label>
+          <div class="seg-control" id="theme-control">
+            <button data-theme-val="dark" class="seg-btn active" data-i18n="themeDark">Dark</button>
+            <button data-theme-val="oled" class="seg-btn" data-i18n="themeOled">OLED</button>
+            <button data-theme-val="light" class="seg-btn" data-i18n="themeLight">Light</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="ui-scale-range"><span data-i18n="uiScale">UI Scale</span> <span id="ui-scale-val" class="muted">100%</span></label>
+          <input type="range" id="ui-scale-range" min="90" max="115" step="5" value="100" />
+        </div>
+      </div>
+
+      <!-- Localization & Holidays -->
+      <div class="drawer-group">
+        <h3 class="drawer-group-title" data-i18n="regionHolidays">Region &amp; Holidays</h3>
+        <div class="setting-row">
+          <label for="country-select" data-i18n="country">Country</label>
+          <select id="country-select" class="input-select">
+            <option value="CZ">🇨🇿 Czechia (Čeština)</option>
+            <option value="SK">🇸🇰 Slovakia (Čeština)</option>
+            <option value="GB">🇬🇧 United Kingdom (English)</option>
+            <option value="US">🇺🇸 United States (English)</option>
+            <option value="DE">🇩🇪 Germany (English)</option>
+            <option value="ES">🇪🇸 Spain (English)</option>
+            <option value="FR">🇫🇷 France (English)</option>
+          </select>
+        </div>
+        <p class="setting-hint" data-i18n="countryHint">Sets UI language, yearly public holidays, namedays, and week start.</p>
+      </div>
+
+      <!-- Smart Mode Durations -->
+      <div class="drawer-group">
+        <h3 class="drawer-group-title" data-i18n="smartDurations">Smart Event Intervals</h3>
+        <p class="setting-hint" data-i18n="smartDurationsHint">Changing Start Time auto-shifts End Time by each mode's interval.</p>
+        <div class="interval-grid">
+          <label class="interval-box">
+            <span class="dot dot-school"></span>
+            <span data-i18n="modeSchool">School</span>
+            <div class="interval-input-wrap">
+              <input type="number" id="interval-school" min="15" max="360" step="5" value="60" />
+              <span>m</span>
+            </div>
+          </label>
+          <label class="interval-box">
+            <span class="dot dot-work"></span>
+            <span data-i18n="modeWork">Work</span>
+            <div class="interval-input-wrap">
+              <input type="number" id="interval-work" min="15" max="480" step="5" value="60" />
+              <span>m</span>
+            </div>
+          </label>
+          <label class="interval-box">
+            <span class="dot dot-free"></span>
+            <span data-i18n="modeFree">Free</span>
+            <div class="interval-input-wrap">
+              <input type="number" id="interval-free" min="15" max="360" step="5" value="60" />
+              <span>m</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Reminders -->
+      <div class="drawer-group">
+        <h3 class="drawer-group-title" data-i18n="notifications">Reminders</h3>
+        <div class="setting-row setting-row-inline">
+          <span class="setting-hint" id="notif-status"></span>
+          <button id="btn-enable-notif" class="btn-soft-sm" data-i18n="enableNotif">Enable Alerts</button>
+        </div>
+      </div>
+
+      <!-- Import / Export -->
+      <div class="drawer-group">
+        <h3 class="drawer-group-title" data-i18n="dataPortability">Import &amp; Backup</h3>
+        <div class="setting-row">
+          <label for="ics-import-mode" data-i18n="icsTargetMode">Import .ics into mode</label>
+          <select id="ics-import-mode" class="input-select">
+            <option value="school" data-i18n="modeSchool">School</option>
+            <option value="work" data-i18n="modeWork">Work</option>
+            <option value="free" data-i18n="modeFree">Free</option>
+          </select>
+        </div>
+        <div class="drawer-btn-grid">
+          <button id="btn-import-ics" class="btn-soft" data-i18n="importIcs">Import .ics</button>
+          <button id="btn-export-ics" class="btn-soft" data-i18n="exportIcs">Export .ics</button>
+          <button id="btn-backup-json" class="btn-soft" data-i18n="backupJson">Backup JSON</button>
+          <button id="btn-restore-json" class="btn-soft" data-i18n="restoreJson">Restore JSON</button>
+        </div>
+        <input type="file" id="file-import-ics" accept=".ics,text/calendar" class="hidden" />
+        <input type="file" id="file-restore-json" accept=".json,application/json" class="hidden" />
+      </div>
+
+      <!-- Student Starter & Reset -->
+      <div class="drawer-group">
+        <h3 class="drawer-group-title" data-i18n="quickTools">Quick Tools</h3>
+        <div class="drawer-btn-grid">
+          <button id="btn-load-sample" class="btn-soft" data-i18n="loadSample">Load Sample Week</button>
+          <button id="btn-remove-sample" class="btn-soft hidden" data-i18n="removeSample">Remove Sample</button>
+          <button id="btn-clear-all" class="btn-danger-soft" data-i18n="clearAll">Clear All</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Event Create / Edit Modal -->
+  <div id="event-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="event-modal-title">
+    <div class="modal-backdrop" data-close="event-modal"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="event-modal-title" data-i18n="newEvent">New Event</h2>
+        <button class="icon-btn" data-close="event-modal" aria-label="Close">✕</button>
+      </div>
+
+      <form id="event-form" class="modal-body" novalidate>
+        <input type="hidden" id="ev-id" />
+
+        <!-- Student Quick Presets -->
+        <div class="preset-chips" id="preset-chips" aria-label="Quick presets">
+          <button type="button" class="preset-chip" data-preset="class">🎓 <span data-i18n="presetClass">Class</span></button>
+          <button type="button" class="preset-chip" data-preset="study">📖 <span data-i18n="presetStudy">Study</span></button>
+          <button type="button" class="preset-chip" data-preset="exam">⚡ <span data-i18n="presetExam">Exam / Due</span></button>
+          <button type="button" class="preset-chip" data-preset="shift">💼 <span data-i18n="presetShift">Shift</span></button>
+          <button type="button" class="preset-chip" data-preset="break">☕ <span data-i18n="presetBreak">Recharge</span></button>
+        </div>
+
+        <div class="field">
+          <input type="text" id="ev-title" class="input-title" placeholder="Event title (e.g. Math Lecture)" required autocomplete="off" />
+        </div>
+
+        <!-- Mode & Deadline row -->
+        <div class="field-row-between">
+          <div class="mode-selector" id="ev-mode-selector">
+            <button type="button" class="mode-chip active" data-mode="school"><span class="dot dot-school"></span><span data-i18n="modeSchool">School</span></button>
+            <button type="button" class="mode-chip" data-mode="work"><span class="dot dot-work"></span><span data-i18n="modeWork">Work</span></button>
+            <button type="button" class="mode-chip" data-mode="free"><span class="dot dot-free"></span><span data-i18n="modeFree">Free</span></button>
+          </div>
+          <label class="toggle-chip" title="Show countdown badge">
+            <input type="checkbox" id="ev-deadline" />
+            <span>⚡ <span data-i18n="deadline">Deadline</span></span>
+          </label>
+        </div>
+
+        <!-- Custom Bubble Date & Alarm Wheel Time Pickers -->
+        <div class="datetime-grid">
+          <div class="dt-group">
+            <label data-i18n="start">Start</label>
+            <div class="dt-triggers">
+              <button type="button" id="trigger-start-date" class="picker-trigger" data-picker="startDate"></button>
+              <button type="button" id="trigger-start-time" class="picker-trigger picker-trigger-time" data-picker="startTime"></button>
+            </div>
+          </div>
+          <div class="dt-group">
+            <label data-i18n="end">End</label>
+            <div class="dt-triggers">
+              <button type="button" id="trigger-end-date" class="picker-trigger" data-picker="endDate"></button>
+              <button type="button" id="trigger-end-time" class="picker-trigger picker-trigger-time" data-picker="endTime"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-row-between">
+          <label class="switch-label">
+            <input type="checkbox" id="ev-allday" />
+            <span data-i18n="allDay">All day</span>
+          </label>
+          <span class="duration-badge" id="ev-duration-badge">60 min</span>
+        </div>
+
+        <!-- Collapsible Advanced Settings -->
+        <details id="ev-advanced" class="advanced-box">
+          <summary class="advanced-summary">
+            <span data-i18n="advancedSettings">Advanced settings</span>
+            <span class="advanced-chevron">▾</span>
+          </summary>
+
+          <div class="advanced-body">
+            <!-- Quick mode interval tweak -->
+            <div class="adv-row">
+              <label for="ev-mode-interval" data-i18n="modeIntervalLabel">Mode auto-duration (min)</label>
+              <input type="number" id="ev-mode-interval" class="input-sm" min="15" max="480" step="5" value="60" />
+            </div>
+
+            <!-- Repeat -->
+            <div class="adv-row">
+              <label for="ev-repeat" data-i18n="repeat">Repeat</label>
+              <select id="ev-repeat" class="input-select">
+                <option value="none" data-i18n="repeatNone">Does not repeat</option>
+                <option value="daily" data-i18n="repeatDaily">Daily</option>
+                <option value="weekdays" data-i18n="repeatWeekdays">Weekdays (Mon–Fri)</option>
+                <option value="weekly" data-i18n="repeatWeekly">Weekly</option>
+                <option value="biweekly" data-i18n="repeatBiweekly">Every 2 weeks</option>
+                <option value="monthly" data-i18n="repeatMonthly">Monthly</option>
+              </select>
+            </div>
+
+            <!-- Custom Weekly Days (shown when Repeat = Weekly) -->
+            <div id="ev-weekdays-row" class="adv-row-col hidden">
+              <label data-i18n="repeatDays">Repeat on days</label>
+              <div class="weekday-pills" id="ev-weekday-pills">
+                <button type="button" class="wd-pill" data-wd="1">M</button>
+                <button type="button" class="wd-pill" data-wd="2">T</button>
+                <button type="button" class="wd-pill" data-wd="3">W</button>
+                <button type="button" class="wd-pill" data-wd="4">T</button>
+                <button type="button" class="wd-pill" data-wd="5">F</button>
+                <button type="button" class="wd-pill" data-wd="6">S</button>
+                <button type="button" class="wd-pill" data-wd="0">S</button>
+              </div>
+            </div>
+
+            <!-- Reminder -->
+            <div class="adv-row">
+              <label for="ev-reminder" data-i18n="reminder">Reminder</label>
+              <select id="ev-reminder" class="input-select">
+                <option value="none" data-i18n="remNone">None</option>
+                <option value="0" data-i18n="rem0">At start time</option>
+                <option value="10" data-i18n="rem10">10 min before</option>
+                <option value="30" data-i18n="rem30">30 min before</option>
+                <option value="60" data-i18n="rem60">1 hour before</option>
+                <option value="1440" data-i18n="rem1440">1 day before</option>
+              </select>
+            </div>
+
+            <!-- Location -->
+            <div class="adv-row">
+              <label for="ev-location" data-i18n="location">Location</label>
+              <input type="text" id="ev-location" class="input-text" placeholder="Room, building, or link" autocomplete="off" />
+            </div>
+
+            <!-- Notes -->
+            <div class="adv-row-col">
+              <label for="ev-notes" data-i18n="notes">Notes</label>
+              <textarea id="ev-notes" class="input-textarea" rows="2" placeholder="What to bring, chapters, quick checklist..."></textarea>
+            </div>
+
+            <!-- Custom Color -->
+            <div class="adv-row-col">
+              <label data-i18n="customColor">Custom color</label>
+              <div class="color-swatches" id="ev-color-swatches">
+                <button type="button" class="swatch swatch-auto active" data-color="" title="Mode default">Auto</button>
+                <button type="button" class="swatch" data-color="#6366f1" style="--sw:#6366f1" aria-label="Indigo"></button>
+                <button type="button" class="swatch" data-color="#38bdf8" style="--sw:#38bdf8" aria-label="Sky"></button>
+                <button type="button" class="swatch" data-color="#10b981" style="--sw:#10b981" aria-label="Emerald"></button>
+                <button type="button" class="swatch" data-color="#f59e0b" style="--sw:#f59e0b" aria-label="Amber"></button>
+                <button type="button" class="swatch" data-color="#f43f5e" style="--sw:#f43f5e" aria-label="Rose"></button>
+                <button type="button" class="swatch" data-color="#a855f7" style="--sw:#a855f7" aria-label="Purple"></button>
+                <button type="button" class="swatch" data-color="#ec4899" style="--sw:#ec4899" aria-label="Pink"></button>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-delete-event" class="btn-danger-soft hidden" data-i18n="delete">Delete</button>
+          <div class="modal-footer-right">
+            <button type="button" id="btn-save-another" class="btn-soft" data-i18n="saveAddAnother">Save &amp; +1</button>
+            <button type="submit" id="btn-save-event" class="btn-primary" data-i18n="save">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Bubble Date Picker Modal -->
+  <div id="date-picker-modal" class="modal modal-top hidden" role="dialog" aria-modal="true" aria-label="Pick a date">
+    <div class="modal-backdrop" data-close="date-picker-modal"></div>
+    <div class="picker-sheet">
+      <div class="picker-header">
+        <button type="button" id="dp-prev" class="icon-btn icon-btn-sm" aria-label="Previous month">‹</button>
+        <div id="dp-month-label" class="picker-title"></div>
+        <button type="button" id="dp-next" class="icon-btn icon-btn-sm" aria-label="Next month">›</button>
+      </div>
+      <div class="picker-quick-pills">
+        <button type="button" class="quick-pill" data-dp-offset="0" data-i18n="today">Today</button>
+        <button type="button" class="quick-pill" data-dp-offset="1" data-i18n="tomorrow">Tomorrow</button>
+        <button type="button" class="quick-pill" data-dp-offset="7" data-i18n="nextWeek">+1 Week</button>
+      </div>
+      <div class="dp-weekdays" id="dp-weekdays"></div>
+      <div class="dp-grid" id="dp-grid"></div>
+    </div>
+  </div>
+
+  <!-- Custom Alarm-Style Dual Wheel Time Picker Modal -->
+  <div id="time-picker-modal" class="modal modal-top hidden" role="dialog" aria-modal="true" aria-label="Pick a time">
+    <div class="modal-backdrop" data-close="time-picker-modal"></div>
+    <div class="picker-sheet picker-sheet-time">
+      <div class="picker-header">
+        <span class="picker-title" id="tp-title" data-i18n="selectTime">Select time</span>
+        <span class="tp-live-readout" id="tp-live-readout">09:00</span>
+      </div>
+      <div class="picker-quick-pills">
+        <button type="button" class="quick-pill" data-tp-preset="08:00">08:00</button>
+        <button type="button" class="quick-pill" data-tp-preset="10:00">10:00</button>
+        <button type="button" class="quick-pill" data-tp-preset="13:00">13:00</button>
+        <button type="button" class="quick-pill" data-tp-preset="16:00">16:00</button>
+        <button type="button" class="quick-pill" data-tp-preset="19:00">19:00</button>
+      </div>
+      <div class="wheel-stage">
+        <div class="wheel-highlight" aria-hidden="true"></div>
+        <div class="wheel-col-wrap">
+          <div class="wheel-col-label" data-i18n="hours">Hr</div>
+          <div id="wheel-hours" class="wheel-col" tabindex="0" aria-label="Hours"></div>
+        </div>
+        <div class="wheel-colon" aria-hidden="true">:</div>
+        <div class="wheel-col-wrap">
+          <div class="wheel-col-label" data-i18n="minutes">Min</div>
+          <div id="wheel-minutes" class="wheel-col" tabindex="0" aria-label="Minutes"></div>
+        </div>
+      </div>
+      <div class="picker-footer">
+        <button type="button" class="btn-soft" data-close="time-picker-modal" data-i18n="cancel">Cancel</button>
+        <button type="button" id="tp-confirm" class="btn-primary" data-i18n="done">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recurring Event Delete Confirmation Modal -->
+  <div id="delete-recurring-modal" class="modal modal-top hidden" role="dialog" aria-modal="true" aria-labelledby="del-rec-title">
+    <div class="modal-backdrop" data-close="delete-recurring-modal"></div>
+    <div class="picker-sheet">
+      <h3 id="del-rec-title" class="modal-sub-title" data-i18n="deleteRecurringTitle">Delete recurring event?</h3>
+      <p class="setting-hint" id="del-rec-desc" data-i18n="deleteRecurringDesc">Choose whether to remove only this date or the entire repeating series.</p>
+      <div class="stack-btns">
+        <button type="button" id="btn-del-single" class="btn-soft" data-i18n="deleteOnlyThis">Delete only this occurrence</button>
+        <button type="button" id="btn-del-series" class="btn-danger-soft" data-i18n="deleteEntireSeries">Delete entire series</button>
+        <button type="button" class="btn-ghost" data-close="delete-recurring-modal" data-i18n="cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Micro Focus Timer (Pomodoro / Current Event) Modal -->
+  <div id="timer-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="timer-modal-title">
+    <div class="modal-backdrop" data-close="timer-modal"></div>
+    <div class="picker-sheet timer-sheet">
+      <div class="modal-header">
+        <h2 id="timer-modal-title" data-i18n="focusTimer">Calm Focus Timer</h2>
+        <button class="icon-btn" data-close="timer-modal" aria-label="Close">✕</button>
+      </div>
+      <div class="timer-context" id="timer-context" data-i18n="timerSubtitle">One small block at a time.</div>
+      <div class="timer-ring-wrap">
+        <svg class="timer-ring" viewBox="0 0 180 180">
+          <circle class="timer-ring-bg" cx="90" cy="90" r="78" />
+          <circle id="timer-ring-progress" class="timer-ring-fg" cx="90" cy="90" r="78" stroke-dasharray="490.09" stroke-dashoffset="0" />
+        </svg>
+        <div class="timer-readout" id="timer-readout">25:00</div>
+      </div>
+      <div class="picker-quick-pills">
+        <button type="button" class="quick-pill active" data-timer-min="25">25m Focus</button>
+        <button type="button" class="quick-pill" data-timer-min="45">45m Study</button>
+        <button type="button" class="quick-pill" data-timer-min="15">15m Sprint</button>
+        <button type="button" class="quick-pill" data-timer-min="5">5m Break</button>
+      </div>
+      <div class="timer-controls">
+        <button type="button" id="btn-timer-reset" class="btn-soft" data-i18n="reset">Reset</button>
+        <button type="button" id="btn-timer-start" class="btn-primary" data-i18n="startTimer">Start</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phone Home-Screen Widget Studio Modal -->
+  <div id="widget-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="widget-modal-title">
+    <div class="modal-backdrop" data-close="widget-modal"></div>
+    <div class="modal-sheet modal-sheet-lg">
+      <div class="modal-header">
+        <h2 id="widget-modal-title" data-i18n="phoneWidgetTitle">Phone Home-Screen Widget</h2>
+        <button class="icon-btn" data-close="widget-modal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="setting-hint" data-i18n="widgetIntro">
+          Pure PWAs can't natively inject OS home-screen widgets without a native wrapper, so FlowCal gives you 3 easy ways to put this live card on your phone right now.
+        </p>
+
+        <!-- Live Phone Widget Preview -->
+        <div class="widget-preview-stage">
+          <div class="phone-widget-card widget-size-medium" id="widget-preview-medium"></div>
+          <div class="phone-widget-card widget-size-small" id="widget-preview-small"></div>
+        </div>
+
+        <!-- Platform Tabs -->
+        <div class="seg-control widget-tabs" id="widget-tabs">
+          <button type="button" class="seg-btn active" data-wtab="ios">iPhone (iOS)</button>
+          <button type="button" class="seg-btn" data-wtab="android">Android</button>
+          <button type="button" class="seg-btn" data-wtab="native">Native App</button>
+        </div>
+
+        <!-- iOS Panel -->
+        <div class="widget-tab-panel" id="wtab-ios">
+          <div class="widget-option-card">
+            <h4>Option 1: Custom Dark Widget via Scriptable (Free App)</h4>
+            <p class="setting-hint">
+              Install <strong>Scriptable</strong> from the App Store, create a new script, paste the code below, and add a Scriptable widget (Small or Medium) to your iPhone Home Screen! Refresh it anytime by tapping "Export Snapshot" or saving JSON to iCloud Drive <code>Scriptable/flowcal-widget.json</code>.
+            </p>
+            <div class="widget-btn-row">
+              <button type="button" id="btn-copy-scriptable" class="btn-primary-sm">Copy Scriptable Code</button>
+              <button type="button" id="btn-export-widget-json" class="btn-soft-sm">Download iCloud Snapshot (.json)</button>
+            </div>
+          </div>
+          <div class="widget-option-card">
+            <h4>Option 2: Apple Calendar Native Widget (Zero Code)</h4>
+            <p class="setting-hint">Export your FlowCal schedule as <code>.ics</code>, open it on iPhone to add to Apple Calendar, and place the built-in Apple Calendar widget on your Home Screen.</p>
+            <button type="button" id="btn-widget-ics" class="btn-soft-sm">Export .ics for Apple Calendar</button>
+          </div>
+        </div>
+
+        <!-- Android Panel -->
+        <div class="widget-tab-panel hidden" id="wtab-android">
+          <div class="widget-option-card">
+            <h4>Option 1: Live Web Widget on Home Screen</h4>
+            <p class="setting-hint">
+              Deploy FlowCal (e.g. GitHub Pages) and point any free Android Web Widget app (like <strong>Web Widget</strong> or <strong>Widgetify</strong>) to your FlowCal Widget URL:
+            </p>
+            <div class="code-copy-row">
+              <code id="widget-url-preview">./index.html?widget=1</code>
+              <button type="button" id="btn-copy-widget-url" class="btn-primary-sm">Copy URL</button>
+              <a href="./index.html?widget=1" target="_blank" rel="noopener" class="btn-soft-sm">Open</a>
+            </div>
+          </div>
+          <div class="widget-option-card">
+            <h4>Option 2: Install PWA + Home Screen Shortcuts</h4>
+            <p class="setting-hint">In Chrome tap <strong>⋮ → Install app</strong>. Long-press the FlowCal icon on your home screen for instant <em>Today Focus</em>, <em>Quick Add</em>, and <em>Widget View</em> shortcuts.</p>
+          </div>
+        </div>
+
+        <!-- Native Wrapper Panel -->
+        <div class="widget-tab-panel hidden" id="wtab-native">
+          <div class="widget-option-card">
+            <h4>True Native OS Widgets (Capacitor Path)</h4>
+            <p class="setting-hint">
+              Because FlowCal has zero external runtime dependencies and stores clean JSON in <code>localStorage</code>, it can be wrapped directly in <strong>Capacitor</strong> to ship native <strong>iOS WidgetKit</strong> (SwiftUI) and <strong>Android Jetpack Glance</strong> widgets using shared App Group / SharedPreferences JSON storage.
+            </p>
+            <button type="button" id="btn-widget-ics-2" class="btn-soft-sm">Export .ics for Google / Apple Calendar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Guide Modal (How FlowCal Works) -->
+  <div id="guide-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="modal-backdrop" data-close="guide-modal"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="guide-modal-title" data-i18n="guideTitle">How FlowCal works</h2>
+        <button class="icon-btn" data-close="guide-modal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="guide-body"></div>
+      <div class="modal-footer" style="padding:12px 16px">
+        <button type="button" id="btn-guide-widget" class="btn-soft-sm" data-i18n="phoneWidgetTitle">Phone Widget</button>
+        <button type="button" class="btn-primary" data-close="guide-modal" data-i18n="gotIt">Got it!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast / Undo Snackbar -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">
+    <span id="toast-msg"></span>
+    <button id="toast-undo" class="toast-undo hidden" data-i18n="undo">Undo</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
